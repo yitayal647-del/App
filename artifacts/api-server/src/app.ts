@@ -36,8 +36,8 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(cors());
 app.use(
   clerkMiddleware({
-    publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
-    secretKey: process.env.CLERK_SECRET_KEY,
+    publishableKey: process.env.CLERK_DEV_PUBLISHABLE_KEY ?? process.env.CLERK_PUBLISHABLE_KEY,
+    secretKey: process.env.CLERK_DEV_SECRET_KEY ?? process.env.CLERK_SECRET_KEY,
   }),
 );
 app.use((req, _res, next) => {
