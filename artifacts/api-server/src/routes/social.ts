@@ -102,7 +102,7 @@ function encodeCursor(createdAt: Date, id: string) {
 }
 
 function stableAppUrl() {
-  const raw = process.env.EXPO_PUBLIC_APP_URL?.trim();
+  const raw = (process.env.EXPO_PUBLIC_APP_URL ?? "https://ultimate-master-build--yitayal647.replit.app").trim();
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
