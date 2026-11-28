@@ -42,7 +42,12 @@ app.use(
 );
 app.use((req, _res, next) => {
   const h = req.headers.authorization;
-  req.log.info({ hasAuthHeader: Boolean(h), headerLength: h?.length ?? 0 }, "auth debug");
+  let iss: string | undefined;
+  try {
+    const t = h?.replace(/^Bearer\s+/i, "");
+    iss = JSON.parse(Buffer.from(t!.split(".")[1], "base64url").toString()).iss;
+  } catch {}
+  req.log.info({ iss, pk: process.env.CLERK_PUBLISHABLE_KEY?.slice(0, 20) }, "auth debug2");
   next();
 });
 app.use(express.json());
