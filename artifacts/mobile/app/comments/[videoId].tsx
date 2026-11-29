@@ -44,7 +44,7 @@ export default function CommentsScreen() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Comments" subtitle="Join the conversation" back />
       <KeyboardAvoidingView
         style={styles.body}
@@ -60,6 +60,12 @@ export default function CommentsScreen() {
             icon="message-circle"
             actionLabel="Retry"
             onAction={() => void comments.refetch()}
+          />
+        ) : comments.data && !comments.data.allowComments ? (
+          <StateMessage
+            icon="lock"
+            title="Comments are turned off"
+            detail="The creator has disabled comments on this video."
           />
         ) : comments.data?.items.length ? (
           <ScrollView
@@ -99,6 +105,7 @@ export default function CommentsScreen() {
             icon="message-circle"
           />
         )}
+        {comments.data?.allowComments ? (
         <View style={[styles.composer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
           {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
           <View style={styles.composerRow}>
@@ -139,6 +146,13 @@ export default function CommentsScreen() {
             {body.length}/1000
           </Text>
         </View>
+        ) : (
+          <View style={[styles.composer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
+            <Text style={[styles.disabledComposer, { color: colors.mutedForeground }]}>
+              Comments are not available for this video.
+            </Text>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -160,4 +174,5 @@ const styles = StyleSheet.create({
   sendIcon: { fontFamily: "Inter_700Bold", fontSize: 22, marginTop: -2 },
   characterCount: { alignSelf: "flex-end", fontFamily: "Inter_400Regular", fontSize: 9, marginTop: 5, marginRight: 50 },
   error: { fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 16, marginBottom: 8 },
+  disabledComposer: { fontFamily: "Inter_400Regular", fontSize: 12, textAlign: "center", paddingVertical: 14 },
 });

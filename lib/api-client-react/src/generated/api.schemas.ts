@@ -66,6 +66,7 @@ export interface VideoItem {
   playbackUrl: string;
   durationSec: number;
   visibility: VideoItemVisibility;
+  allowComments: boolean;
   likesCount: number;
   commentsCount: number;
   favoritesCount: number;
@@ -125,6 +126,7 @@ export interface PublishVideoBody {
   visibility: PublishVideoBodyVisibility;
   /** @maxLength 100 */
   audioTitle?: string;
+  allowComments?: boolean;
 }
 
 export interface FavoriteResponse {
@@ -268,6 +270,7 @@ export interface CommentItem {
 }
 
 export interface CommentsResponse {
+  allowComments: boolean;
   items: CommentItem[];
   /** @nullable */
   nextCursor?: string | null;
@@ -284,6 +287,7 @@ export interface CreateCommentBody {
 export interface FollowResponse {
   isFollowing: boolean;
   followersCount: number;
+  followingCount: number;
 }
 
 export interface SearchResponse {
@@ -298,6 +302,7 @@ export const NotificationListItemsItemType = {
   follow: 'follow',
   like: 'like',
   comment: 'comment',
+  message: 'message',
 } as const;
 
 export type NotificationListItemsItem = {
@@ -311,6 +316,20 @@ export type NotificationListItemsItem = {
 
 export interface NotificationList {
   items: NotificationListItemsItem[];
+}
+
+export interface NotificationSettings {
+  likes: boolean;
+  comments: boolean;
+  follows: boolean;
+  messages: boolean;
+}
+
+export interface NotificationSettingsBody {
+  likes?: boolean;
+  comments?: boolean;
+  follows?: boolean;
+  messages?: boolean;
 }
 
 export type GetProfileVideosParams = {

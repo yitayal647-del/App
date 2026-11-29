@@ -8,6 +8,7 @@
 import type { CommentItem } from './commentItem';
 
 export interface CommentsResponse {
+  allowComments: boolean;
   items: CommentItem[];
   /** @nullable */
   nextCursor?: string | null;

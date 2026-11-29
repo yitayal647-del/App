@@ -16,6 +16,7 @@ export interface VideoItem {
   playbackUrl: string;
   durationSec: number;
   visibility: VideoItemVisibility;
+  allowComments: boolean;
   likesCount: number;
   commentsCount: number;
   favoritesCount: number;

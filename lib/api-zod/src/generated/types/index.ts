@@ -35,6 +35,8 @@ export * from './messagingSettingsBodyAllowFrom';
 export * from './notificationList';
 export * from './notificationListItemsItem';
 export * from './notificationListItemsItemType';
+export * from './notificationSettings';
+export * from './notificationSettingsBody';
 export * from './peopleResponse';
 export * from './profileSummary';
 export * from './publishVideoBody';

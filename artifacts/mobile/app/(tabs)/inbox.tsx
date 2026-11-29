@@ -14,6 +14,7 @@ type InboxTab = "messages" | "activity";
 function notificationText(type: string) {
   if (type === "like") return "liked your video";
   if (type === "comment") return "commented on your video";
+  if (type === "message") return "sent you a message";
   return "started following you";
 }
 
@@ -124,11 +125,13 @@ export default function InboxScreen() {
               key={item.id}
               accessibilityRole="link"
               onPress={() =>
-                router.push(
-                  item.videoId
-                    ? `/video/${item.videoId}` as never
-                    : `/creator/${item.actor.username}` as never,
-                )
+                item.type === "message"
+                  ? router.navigate("/(tabs)/inbox" as never)
+                  : router.push(
+                      item.videoId
+                        ? `/video/${item.videoId}` as never
+                        : `/creator/${item.actor.username}` as never,
+                    )
               }
               style={[styles.activityRow, { borderBottomColor: colors.border }]}
             >
@@ -149,7 +152,7 @@ export default function InboxScreen() {
         <StateMessage
           icon="bell"
           title="You’re all caught up"
-          detail="Likes, comments, and new followers will show here."
+          detail="Likes, comments, messages, and new followers will show here."
         />
       )}
     </SafeAreaView>

@@ -23,6 +23,7 @@ import {
   follows,
   messageSettings,
   messages,
+  notifications,
   users,
 } from "@workspace/db/schema";
 import {
@@ -34,6 +35,7 @@ import {
 } from "express";
 import { logger } from "../lib/logger";
 import { safeErrorDetails } from "./routeErrors";
+import { isNotificationEnabled } from "../lib/notificationPreferences";
 import { ensureProfile } from "./yall";
 
 const router: IRouter = Router();
@@ -502,6 +504,7 @@ router.post(
       res.status(403).json({ error: "This creator's message privacy setting no longer allows messages." });
       return;
     }
+    const notifyRecipient = await isNotificationEnabled(recipientId, "messages");
     const minuteAgo = new Date(Date.now() - 60 * 1000);
     const [recentCount] = await db
       .select({ value: count() })
@@ -515,6 +518,14 @@ router.post(
     const id = randomUUID();
     await db.transaction(async (tx) => {
       await tx.insert(messages).values({ id, conversationId, senderId: userId, body, createdAt: now });
+      if (notifyRecipient) {
+        await tx.insert(notifications).values({
+          id: randomUUID(),
+          recipientId,
+          actorId: userId,
+          type: "message",
+        });
+      }
       await tx
         .update(conversations)
         .set({ updatedAt: now })

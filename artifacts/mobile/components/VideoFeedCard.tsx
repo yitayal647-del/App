@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -18,6 +18,7 @@ import {
   getGetFeedQueryKey,
   getGetFavoritesQueryKey,
   getGetProfileQueryKey,
+  getGetMyProfileQueryKey,
   useFavoriteVideo,
   useFollowProfile,
   useLikeVideo,
@@ -25,39 +26,44 @@ import {
   type VideoItem,
 } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
+import { useMediaPreferences } from "@/contexts/MediaPreferencesContext";
 import { Avatar } from "./Avatar";
+import { patchCachedVideos } from "@/lib/videoQueryCache";
 
 type Props = { video: VideoItem; height: number; isActive: boolean };
 
-export function VideoFeedCard({ video, height, isActive }: Props) {
+export const VideoFeedCard = memo(function VideoFeedCard({ video, height, isActive }: Props) {
   const colors = useColors();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useUser();
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
+  const { preferences, isReady: preferencesReady, updatePreferences } = useMediaPreferences();
+  const [playbackOverride, setPlaybackOverride] = useState<boolean | null>(null);
   const [playbackError, setPlaybackError] = useState(false);
   const [isBuffering, setIsBuffering] = useState(true);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [shareVisible, setShareVisible] = useState(false);
   const [actionError, setActionError] = useState("");
+  const actionLocks = useRef(new Set<string>());
   const like = useLikeVideo();
   const favorite = useFavoriteVideo();
   const follow = useFollowProfile();
   const share = useShareVideo();
   const player = useVideoPlayer(video.playbackUrl, (instance) => {
     instance.loop = true;
-    instance.muted = true;
+    instance.muted = !preferences.soundEnabled;
   });
+  const isMuted = !preferences.soundEnabled;
+  const shouldPlay = playbackOverride ?? preferences.autoplayVideos;
 
   useEffect(() => {
     player.muted = isMuted;
   }, [isMuted, player]);
 
   useEffect(() => {
-    if (isActive && isPlaying) player.play();
+    if (isActive && shouldPlay) player.play();
     else player.pause();
-  }, [isActive, isPlaying, player]);
+  }, [isActive, shouldPlay, player]);
 
   useEffect(() => {
     const subscription = player.addListener("statusChange", (event) => {
@@ -68,44 +74,112 @@ export function VideoFeedCard({ video, height, isActive }: Props) {
   }, [player]);
 
   const togglePlayback = () => {
-    if (isPlaying) player.pause();
-    else player.play();
-    setIsPlaying((value) => !value);
+    setPlaybackOverride((current) => !(current ?? preferences.autoplayVideos));
   };
 
   const handleLike = async () => {
+    if (actionLocks.current.has("like")) return;
+    actionLocks.current.add("like");
     setActionError("");
+    const previousLiked = video.isLikedByMe;
+    const optimisticLiked = !previousLiked;
+    patchCachedVideos(queryClient, video.id, (item) => ({
+      ...item,
+      isLikedByMe: optimisticLiked,
+      likesCount: Math.max(0, item.likesCount + (optimisticLiked ? 1 : -1)),
+    }));
     try {
-      await like.mutateAsync({ videoId: video.id });
-      await queryClient.invalidateQueries({ queryKey: getGetFeedQueryKey() });
+      const result = await like.mutateAsync({ videoId: video.id });
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        isLikedByMe: result.isLiked,
+        likesCount: result.likesCount,
+      }));
     } catch (error) {
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        isLikedByMe: previousLiked,
+        likesCount: Math.max(0, item.likesCount + (previousLiked ? 1 : -1)),
+      }));
       setActionError(error instanceof Error ? error.message : "Your like could not be saved.");
+    } finally {
+      actionLocks.current.delete("like");
     }
   };
 
   const handleFavorite = async () => {
+    if (actionLocks.current.has("favorite")) return;
+    actionLocks.current.add("favorite");
     setActionError("");
+    const previousFavorited = video.isFavoritedByMe;
+    const optimisticFavorited = !previousFavorited;
+    patchCachedVideos(queryClient, video.id, (item) => ({
+      ...item,
+      isFavoritedByMe: optimisticFavorited,
+      favoritesCount: Math.max(0, item.favoritesCount + (optimisticFavorited ? 1 : -1)),
+    }));
     try {
-      await favorite.mutateAsync({ videoId: video.id });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getGetFeedQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getGetFavoritesQueryKey() }),
-      ]);
+      const result = await favorite.mutateAsync({ videoId: video.id });
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        isFavoritedByMe: result.isFavorited,
+        favoritesCount: result.favoritesCount,
+      }));
+      void queryClient.invalidateQueries({ queryKey: getGetFavoritesQueryKey() });
     } catch (error) {
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        isFavoritedByMe: previousFavorited,
+        favoritesCount: Math.max(0, item.favoritesCount + (previousFavorited ? 1 : -1)),
+      }));
       setActionError(error instanceof Error ? error.message : "Your favorite could not be saved.");
+    } finally {
+      actionLocks.current.delete("favorite");
     }
   };
 
   const handleFollow = async () => {
+    if (actionLocks.current.has("follow")) return;
+    actionLocks.current.add("follow");
     setActionError("");
+    const previousFollowing = video.creator.isFollowing;
+    const optimisticFollowing = !previousFollowing;
+    patchCachedVideos(queryClient, video.id, (item) => ({
+      ...item,
+      creator: { ...item.creator, isFollowing: optimisticFollowing },
+    }));
     try {
-      await follow.mutateAsync({ profileId: video.creator.id });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getGetFeedQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey(video.creator.username) }),
-      ]);
+      const result = await follow.mutateAsync({ profileId: video.creator.id });
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        creator: { ...item.creator, isFollowing: result.isFollowing },
+      }));
+      queryClient.setQueryData(
+        getGetProfileQueryKey(video.creator.username),
+        (previous: unknown) => {
+          if (!previous || typeof previous !== "object") return previous;
+          return {
+            ...(previous as Record<string, unknown>),
+            isFollowing: result.isFollowing,
+            followersCount: result.followersCount,
+          };
+        },
+      );
+      queryClient.setQueryData(getGetMyProfileQueryKey(), (previous: unknown) => {
+        if (!previous || typeof previous !== "object") return previous;
+        return {
+          ...(previous as Record<string, unknown>),
+          followingCount: result.followingCount,
+        };
+      });
     } catch (error) {
+      patchCachedVideos(queryClient, video.id, (item) => ({
+        ...item,
+        creator: { ...item.creator, isFollowing: previousFollowing },
+      }));
       setActionError(error instanceof Error ? error.message : "Follow could not be updated.");
+    } finally {
+      actionLocks.current.delete("follow");
     }
   };
 
@@ -184,7 +258,7 @@ export function VideoFeedCard({ video, height, isActive }: Props) {
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={isPlaying ? "Pause video" : "Play video"}
+        accessibilityLabel={shouldPlay ? "Pause video" : "Play video"}
         onPress={togglePlayback}
         style={StyleSheet.absoluteFill}
       />
@@ -269,7 +343,13 @@ export function VideoFeedCard({ video, height, isActive }: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isMuted ? "Unmute video" : "Mute video"}
-            onPress={() => setIsMuted((value) => !value)}
+            accessibilityState={{ disabled: !preferencesReady }}
+            disabled={!preferencesReady}
+            onPress={() =>
+              void updatePreferences({ soundEnabled: !preferences.soundEnabled }).catch((error: unknown) =>
+                setActionError(error instanceof Error ? error.message : "Audio preference could not be saved."),
+              )
+            }
             style={styles.actionButton}
           >
             <Feather
@@ -328,7 +408,7 @@ export function VideoFeedCard({ video, height, isActive }: Props) {
       </Modal>
     </View>
   );
-}
+});
 
 function Action({
   icon,

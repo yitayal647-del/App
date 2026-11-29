@@ -16,6 +16,7 @@ import {
   CreateCommentBody,
   PublishVideoBody,
   RequestUploadUrlBody,
+  UpdateNotificationSettingsBody,
   UpdateMyProfileBody,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
@@ -25,6 +26,7 @@ import {
   follows,
   likes,
   notifications,
+  notificationSettings,
   uploads,
   users,
   videoShares,
@@ -34,6 +36,10 @@ import { Router, type IRouter, type Request, type RequestHandler, type Response 
 import { logger } from "../lib/logger";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { safeErrorDetails } from "./routeErrors";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  getNotificationPreferences,
+} from "../lib/notificationPreferences";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -316,6 +322,7 @@ export async function videoPage(options: {
       audioTitle: videos.audioTitle,
       durationSec: videos.durationSec,
       visibility: videos.visibility,
+      allowComments: videos.allowComments,
       createdAt: videos.createdAt,
       username: users.username,
       displayName: users.displayName,
@@ -360,6 +367,7 @@ export async function videoPage(options: {
         playbackUrl,
         durationSec: Number(video.durationSec),
         visibility: video.visibility,
+        allowComments: video.allowComments,
         likesCount: Number(video.likesCount),
         commentsCount: Number(video.commentsCount),
         favoritesCount: Number(video.favoritesCount),
@@ -729,6 +737,7 @@ router.post(
           sizeBytes: actualSize,
           contentType: actualType,
           visibility: input.visibility,
+          allowComments: input.allowComments ?? true,
         })
         .onConflictDoNothing({ target: videos.objectPath })
         .returning({ id: videos.id });
@@ -794,6 +803,7 @@ router.post(
       playbackUrl,
       durationSec: input.durationSec,
       visibility: input.visibility,
+      allowComments: input.allowComments ?? true,
       likesCount: 0,
       commentsCount: 0,
       favoritesCount: 0,
@@ -814,6 +824,7 @@ router.post(
     const videoId = pathParam(req, "videoId");
     let isLiked = false;
     let creatorId: string | null = null;
+    let notifyCreator = false;
 
     await db.transaction(async (tx) => {
       const [video] = await tx
@@ -825,6 +836,14 @@ router.post(
       if (!video) return;
       if (!(await canViewVideo(video, userId))) return;
       creatorId = video.creatorId;
+      if (creatorId !== userId) {
+        const [preference] = await tx
+          .select({ enabled: notificationSettings.likes })
+          .from(notificationSettings)
+          .where(eq(notificationSettings.userId, creatorId))
+          .limit(1);
+        notifyCreator = preference?.enabled ?? true;
+      }
       const [existing] = await tx
         .select({ userId: likes.userId })
         .from(likes)
@@ -837,7 +856,7 @@ router.post(
       } else {
         await tx.insert(likes).values({ userId, videoId }).onConflictDoNothing();
         isLiked = true;
-        if (creatorId !== userId) {
+        if (creatorId !== userId && notifyCreator) {
           await tx.insert(notifications).values({
             id: randomUUID(),
             recipientId: creatorId,
@@ -865,7 +884,12 @@ router.get(
   handle(async (req, res) => {
     const videoId = pathParam(req, "videoId");
     const [video] = await db
-      .select({ id: videos.id, creatorId: videos.creatorId, visibility: videos.visibility })
+      .select({
+        id: videos.id,
+        creatorId: videos.creatorId,
+        visibility: videos.visibility,
+        allowComments: videos.allowComments,
+      })
       .from(videos)
       .where(eq(videos.id, videoId))
       .limit(1);
@@ -920,6 +944,7 @@ router.get(
     res.json({
       items,
       nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null,
+      allowComments: video.allowComments,
     });
   }),
 );
@@ -969,13 +994,20 @@ router.post(
         body,
       });
       if (video.creatorId !== userId) {
-        await tx.insert(notifications).values({
-          id: randomUUID(),
-          recipientId: video.creatorId,
-          actorId: userId,
-          type: "comment",
-          videoId,
-        });
+        const [preference] = await tx
+          .select({ enabled: notificationSettings.comments })
+          .from(notificationSettings)
+          .where(eq(notificationSettings.userId, video.creatorId))
+          .limit(1);
+        if (preference?.enabled ?? true) {
+          await tx.insert(notifications).values({
+            id: randomUUID(),
+            recipientId: video.creatorId,
+            actorId: userId,
+            type: "comment",
+            videoId,
+          });
+        }
       }
     });
     const author = await ensureProfile(userId);
@@ -1028,12 +1060,19 @@ router.post(
           .values({ followerId: userId, followingId: profileId })
           .onConflictDoNothing();
         isFollowing = true;
-        await tx.insert(notifications).values({
-          id: randomUUID(),
-          recipientId: profileId,
-          actorId: userId,
-          type: "follow",
-        });
+        const [preference] = await tx
+          .select({ enabled: notificationSettings.follows })
+          .from(notificationSettings)
+          .where(eq(notificationSettings.userId, profileId))
+          .limit(1);
+        if (preference?.enabled ?? true) {
+          await tx.insert(notifications).values({
+            id: randomUUID(),
+            recipientId: profileId,
+            actorId: userId,
+            type: "follow",
+          });
+        }
       }
     });
     const [exists] = await db
@@ -1049,9 +1088,14 @@ router.post(
       .select({ value: count() })
       .from(follows)
       .where(eq(follows.followingId, profileId));
+    const [followingRow] = await db
+      .select({ value: count() })
+      .from(follows)
+      .where(eq(follows.followerId, userId));
     res.json({
       isFollowing,
       followersCount: Number(followersRow?.value ?? 0),
+      followingCount: Number(followingRow?.value ?? 0),
     });
   }),
 );
@@ -1081,6 +1125,46 @@ router.get(
       }),
     ]);
     res.json({ users: profiles, videos: videoResults.items });
+  }),
+);
+
+router.get(
+  "/notifications/settings",
+  handle(async (req, res) => {
+    const userId = requireUserId(req, res);
+    if (!userId) return;
+    await ensureProfile(userId);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(await getNotificationPreferences(userId));
+  }),
+);
+
+router.patch(
+  "/notifications/settings",
+  handle(async (req, res) => {
+    const userId = requireUserId(req, res);
+    if (!userId) return;
+    const parsed = UpdateNotificationSettingsBody.safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+      res.status(400).json({ error: "Choose at least one notification preference." });
+      return;
+    }
+    await ensureProfile(userId);
+    const changedAt = new Date();
+    await db
+      .insert(notificationSettings)
+      .values({
+        userId,
+        ...DEFAULT_NOTIFICATION_SETTINGS,
+        ...parsed.data,
+        updatedAt: changedAt,
+      })
+      .onConflictDoUpdate({
+        target: notificationSettings.userId,
+        set: { ...parsed.data, updatedAt: changedAt },
+      });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(await getNotificationPreferences(userId));
   }),
 );
 

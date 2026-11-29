@@ -13,4 +13,5 @@ export const NotificationListItemsItemType = {
   follow: 'follow',
   like: 'like',
   comment: 'comment',
+  message: 'message',
 } as const;

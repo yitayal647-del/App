@@ -49,6 +49,11 @@ export default function HomeScreen() {
             key={mode}
             data={videos}
             keyExtractor={(item) => item.id}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            updateCellsBatchingPeriod={60}
+            windowSize={3}
+            removeClippedSubviews={false}
             renderItem={({ item }) => (
               <VideoFeedCard
                 video={item}

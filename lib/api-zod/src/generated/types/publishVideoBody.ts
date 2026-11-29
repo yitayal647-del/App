@@ -24,4 +24,5 @@ export interface PublishVideoBody {
   visibility: PublishVideoBodyVisibility;
   /** @maxLength 100 */
   audioTitle?: string;
+  allowComments?: boolean;
 }

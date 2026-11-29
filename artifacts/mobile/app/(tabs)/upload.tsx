@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton } from "@/components/AppButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { useMediaPreferences } from "@/contexts/MediaPreferencesContext";
 import { useColors } from "@/hooks/useColors";
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -40,6 +41,7 @@ type PendingUpload = {
 
 export default function UploadScreen() {
   const colors = useColors();
+  const { preferences, isReady: preferencesReady } = useMediaPreferences();
   const router = useRouter();
   const queryClient = useQueryClient();
   const requestUpload = useRequestUploadUrl();
@@ -50,7 +52,8 @@ export default function UploadScreen() {
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [caption, setCaption] = useState("");
   const [audioTitle, setAudioTitle] = useState("");
-  const [visibility, setVisibility] = useState<PublishVideoBodyVisibility>("public");
+  const [visibilityOverride, setVisibilityOverride] =
+    useState<PublishVideoBodyVisibility | null>(null);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<"idle" | "uploading" | "publishing">("idle");
   const [error, setError] = useState("");
@@ -60,6 +63,7 @@ export default function UploadScreen() {
     instance.muted = true;
   });
   const busy = stage !== "idle";
+  const visibility = visibilityOverride ?? preferences.defaultVisibility;
   const durationSec = asset?.duration ? Math.ceil(asset.duration / 1000) : 0;
   const fileSize = asset?.fileSize ?? (asset?.uri ? new File(asset.uri).size : 0);
   const contentType =
@@ -70,6 +74,7 @@ export default function UploadScreen() {
         ? "video/mp4"
         : "");
   const canPublish =
+    preferencesReady &&
     !!asset &&
     !!contentType &&
     allowedTypes.has(contentType) &&
@@ -129,7 +134,7 @@ export default function UploadScreen() {
       setProgress(0);
       setCaption("");
       setAudioTitle("");
-      setVisibility("public");
+      setVisibilityOverride(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The video library could not be opened.");
     }
@@ -195,6 +200,7 @@ export default function UploadScreen() {
           sizeBytes: Math.floor(fileSize),
           contentType,
           visibility,
+          allowComments: preferences.allowComments,
         },
       });
       await Promise.all([
@@ -208,7 +214,7 @@ export default function UploadScreen() {
       setAsset(null);
       setCaption("");
       setAudioTitle("");
-      setVisibility("public");
+      setVisibilityOverride(null);
       setStage("idle");
       setProgress(0);
       router.replace("/(tabs)");
@@ -319,7 +325,7 @@ export default function UploadScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     disabled={busy}
-                    onPress={() => setVisibility(value)}
+                    onPress={() => setVisibilityOverride(value)}
                     style={[
                       styles.visibilityChoice,
                       {

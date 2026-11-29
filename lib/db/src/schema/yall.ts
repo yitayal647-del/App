@@ -144,6 +144,17 @@ export const notifications = pgTable(
   ],
 );
 
+export const notificationSettings = pgTable("yall_notification_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  likes: boolean("likes").notNull().default(true),
+  comments: boolean("comments").notNull().default(true),
+  follows: boolean("follows").notNull().default(true),
+  messages: boolean("messages").notNull().default(true),
+  updatedAt: timestampColumn("updated_at").notNull().defaultNow(),
+});
+
 export const uploads = pgTable(
   "yall_uploads",
   {

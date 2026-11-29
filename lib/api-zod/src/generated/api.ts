@@ -128,6 +128,7 @@ export const GetProfileVideosResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -149,7 +150,8 @@ export const FollowProfileParams = zod.object({
 
 export const FollowProfileResponse = zod.object({
   "isFollowing": zod.boolean(),
-  "followersCount": zod.number().int()
+  "followersCount": zod.number().int(),
+  "followingCount": zod.number().int()
 })
 
 
@@ -247,6 +249,7 @@ export const GetFeedResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -273,7 +276,7 @@ export const publishVideoBodyDurationSecMax = 180;
 
 export const publishVideoBodyAudioTitleMax = 100;
 
-
+export const publishVideoBodyAllowCommentsDefault = true;
 
 export const PublishVideoBody = zod.object({
   "objectPath": zod.string().min(1),
@@ -282,7 +285,8 @@ export const PublishVideoBody = zod.object({
   "sizeBytes": zod.number().int().min(1),
   "contentType": zod.string().min(1),
   "visibility": zod.enum(['public', 'followers', 'private']),
-  "audioTitle": zod.string().max(publishVideoBodyAudioTitleMax).optional()
+  "audioTitle": zod.string().max(publishVideoBodyAudioTitleMax).optional(),
+  "allowComments": zod.boolean().default(publishVideoBodyAllowCommentsDefault)
 })
 
 export const PublishVideoResponse = zod.object({
@@ -299,6 +303,7 @@ export const PublishVideoResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -330,6 +335,7 @@ export const GetVideoResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -381,6 +387,7 @@ export const GetFavoritesResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -451,6 +458,7 @@ export const GetCommentsQueryParams = zod.object({
 })
 
 export const GetCommentsResponse = zod.object({
+  "allowComments": zod.boolean(),
   "items": zod.array(zod.object({
   "id": zod.string(),
   "author": zod.object({
@@ -536,6 +544,7 @@ export const SearchResponse = zod.object({
   "playbackUrl": zod.string().url(),
   "durationSec": zod.number(),
   "visibility": zod.enum(['public', 'followers', 'private']),
+  "allowComments": zod.boolean(),
   "likesCount": zod.number().int(),
   "commentsCount": zod.number().int(),
   "favoritesCount": zod.number().int(),
@@ -585,7 +594,7 @@ export const RequestUploadUrlResponse = zod.object({
 export const GetNotificationsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.string(),
-  "type": zod.enum(['follow', 'like', 'comment']),
+  "type": zod.enum(['follow', 'like', 'comment', 'message']),
   "actor": zod.object({
   "id": zod.string(),
   "username": zod.string(),
@@ -596,6 +605,35 @@ export const GetNotificationsResponse = zod.object({
   "videoId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 }))
+})
+
+
+/**
+ * @summary Get in-app notification preferences
+ */
+export const GetNotificationSettingsResponse = zod.object({
+  "likes": zod.boolean(),
+  "comments": zod.boolean(),
+  "follows": zod.boolean(),
+  "messages": zod.boolean()
+})
+
+
+/**
+ * @summary Update in-app notification preferences
+ */
+export const UpdateNotificationSettingsBody = zod.object({
+  "likes": zod.boolean().optional(),
+  "comments": zod.boolean().optional(),
+  "follows": zod.boolean().optional(),
+  "messages": zod.boolean().optional()
+})
+
+export const UpdateNotificationSettingsResponse = zod.object({
+  "likes": zod.boolean(),
+  "comments": zod.boolean(),
+  "follows": zod.boolean(),
+  "messages": zod.boolean()
 })
 
 

@@ -35,20 +35,25 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(cors());
 app.use(
-  clerkMiddleware({
-    publishableKey: process.env.CLERK_DEV_PUBLISHABLE_KEY ?? process.env.CLERK_PUBLISHABLE_KEY,
-    secretKey: process.env.CLERK_DEV_SECRET_KEY ?? process.env.CLERK_SECRET_KEY,
-  }),
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })),
 );
-app.use((req, _res, next) => {
-  const h = req.headers.authorization;
-  let iss: string | undefined;
-  try {
-    const t = h?.replace(/^Bearer\s+/i, "");
-    iss = JSON.parse(Buffer.from(t!.split(".")[1], "base64url").toString()).iss;
-  } catch {}
-  req.log.info({ iss, pk: process.env.CLERK_PUBLISHABLE_KEY?.slice(0, 20) }, "auth debug2");
-  next();
+
+app.get("/api/auth/config", (req, res) => {
+  const publishableKey = publishableKeyFromHost(
+    getClerkProxyHost(req) ?? "",
+    process.env.CLERK_PUBLISHABLE_KEY,
+  );
+  if (!publishableKey) {
+    res.status(503).json({ error: "Authentication configuration is unavailable." });
+    return;
+  }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ publishableKey });
 });
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

@@ -9,6 +9,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { useAuth } from '@clerk/expo';
 import { useEffect } from 'react';
+import { useState } from 'react';
 
 // IMPORTANT: iOS 26 uses NativeTabs for native tabs with liquid glass support.
 // NativeTabs intentionally does NOT use custom design tokens — liquid glass
@@ -124,14 +125,16 @@ function ClassicTabLayout() {
 export default function TabLayout() {
   const colors = useColors();
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [authTokenReady, setAuthTokenReady] = useState(false);
 
-  if (isLoaded) {
+  useEffect(() => {
+    if (!isLoaded) return;
     setAuthTokenGetter(isSignedIn ? () => getToken() : null);
-  }
+    setAuthTokenReady(true);
+    return () => setAuthTokenGetter(null);
+  }, [isLoaded, isSignedIn, getToken]);
 
-  useEffect(() => () => setAuthTokenGetter(null), []);
-
-  if (!isLoaded) {
+  if (!isLoaded || !authTokenReady) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.primary} />

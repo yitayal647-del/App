@@ -1,12 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClerkLoaded, ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { MediaPreferencesProvider } from '@/contexts/MediaPreferencesContext';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -23,10 +24,37 @@ import { useColors } from '@/hooks/useColors';
 void SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
-const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
-const apiDomain = process.env.EXPO_PUBLIC_DOMAIN || "ultimate-master-build--yitayal647.replit.app";
+const apiDomain = process.env.EXPO_PUBLIC_DOMAIN;
 if (apiDomain) setBaseUrl(`https://${apiDomain}`);
+
+type ClerkConfig = { publishableKey: string; proxyUrl?: string };
+
+async function loadClerkConfig(): Promise<ClerkConfig> {
+  const explicitKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
+  const explicitProxy = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
+  if (!apiDomain) {
+    if (!explicitKey) throw new Error("The app has no API domain or Clerk key configured.");
+    return { publishableKey: explicitKey, proxyUrl: explicitProxy };
+  }
+
+  const host = apiDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const response = await fetch(`https://${host}/api/auth/config`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("The API could not provide its Clerk configuration.");
+  const config = (await response.json()) as { publishableKey?: unknown };
+  if (
+    typeof config.publishableKey !== "string" ||
+    !config.publishableKey.startsWith("pk_")
+  ) {
+    throw new Error("The API returned an invalid Clerk configuration.");
+  }
+
+  const proxyUrl =
+    explicitProxy ??
+    (host.endsWith(".replit.app") ? `https://${host}/api/__clerk` : undefined);
+  return { publishableKey: config.publishableKey, proxyUrl };
+}
 
 function RootLayoutNav() {
   const colors = useColors();
@@ -56,6 +84,9 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  const [clerkConfig, setClerkConfig] = useState<ClerkConfig | null>(null);
+  const [authConfigError, setAuthConfigError] = useState("");
+  const [configAttempt, setConfigAttempt] = useState(0);
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -64,19 +95,63 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if ((fontsLoaded || fontError) && (clerkConfig || authConfigError)) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, clerkConfig, authConfigError]);
+
+  useEffect(() => {
+    let active = true;
+    setClerkConfig(null);
+    setAuthConfigError("");
+    void loadClerkConfig()
+      .then((config) => {
+        if (active) setClerkConfig(config);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAuthConfigError(
+            error instanceof Error
+              ? error.message
+              : "Authentication configuration could not be loaded.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [configAttempt]);
 
   if (!fontsLoaded && !fontError) return null;
-  if (!publishableKey) {
+  if (!clerkConfig && !authConfigError) {
+    return (
+      <SafeAreaProvider>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#080808', padding: 24 }}>
+          <ActivityIndicator color="#D8B56A" />
+          <Text style={{ color: '#F6F1E7', fontFamily: 'Inter_500Medium', textAlign: 'center', marginTop: 14 }}>
+            Connecting securely…
+          </Text>
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+  if (!clerkConfig) {
     return (
       <SafeAreaProvider>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#080808', padding: 24 }}>
           <Text style={{ color: '#F6F1E7', fontFamily: 'Inter_600SemiBold', textAlign: 'center' }}>
-            Sign-in configuration is missing. Set the Clerk publishable key for this app.
+            Sign-in configuration could not be loaded.
           </Text>
+          <Text style={{ color: '#B8B5AB', fontFamily: 'Inter_400Regular', textAlign: 'center', marginTop: 8 }}>
+            {authConfigError}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfigAttempt((attempt) => attempt + 1)}
+            style={{ paddingHorizontal: 22, paddingVertical: 13, marginTop: 20, borderRadius: 12, backgroundColor: '#D8B56A' }}
+          >
+            <Text style={{ color: '#17130A', fontFamily: 'Inter_600SemiBold' }}>Try again</Text>
+          </Pressable>
         </View>
       </SafeAreaProvider>
     );
@@ -86,13 +161,19 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache} proxyUrl={proxyUrl}>
+          <ClerkProvider
+            publishableKey={clerkConfig.publishableKey}
+            tokenCache={tokenCache}
+            proxyUrl={clerkConfig.proxyUrl}
+          >
             <ClerkLoaded>
-              <GestureHandlerRootView style={{ flex: 1 }}>
-                <KeyboardProvider>
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
+              <MediaPreferencesProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <KeyboardProvider>
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </MediaPreferencesProvider>
             </ClerkLoaded>
           </ClerkProvider>
         </QueryClientProvider>

@@ -531,6 +531,39 @@ paths:
                 $ref: "#/components/schemas/NotificationList"
         "401":
           description: Sign-in is required.
+  /notifications/settings:
+    get:
+      operationId: getNotificationSettings
+      tags: [Notifications]
+      summary: Get in-app notification preferences
+      responses:
+        "200":
+          description: Saved in-app notification preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "401":
+          description: Sign-in is required.
+    patch:
+      operationId: updateNotificationSettings
+      tags: [Notifications]
+      summary: Update in-app notification preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsBody"
+      responses:
+        "200":
+          description: Updated in-app notification preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "401":
+          description: Sign-in is required.
   /profiles/me/messaging-settings:
     get:
       operationId: getMessagingSettings
@@ -808,7 +841,7 @@ components:
           format: uri
     VideoItem:
       type: object
-      required: [id, creator, caption, audioTitle, playbackUrl, durationSec, visibility, likesCount, commentsCount, favoritesCount, sharesCount, isLikedByMe, isFavoritedByMe, createdAt]
+      required: [id, creator, caption, audioTitle, playbackUrl, durationSec, visibility, allowComments, likesCount, commentsCount, favoritesCount, sharesCount, isLikedByMe, isFavoritedByMe, createdAt]
       properties:
         id:
           type: string
@@ -826,6 +859,8 @@ components:
         visibility:
           type: string
           enum: [public, followers, private]
+        allowComments:
+          type: boolean
         likesCount:
           type: integer
         commentsCount:
@@ -902,6 +937,9 @@ components:
         audioTitle:
           type: string
           maxLength: 100
+        allowComments:
+          type: boolean
+          default: true
     FavoriteResponse:
       type: object
       required: [isFavorited, favoritesCount]
@@ -1068,8 +1106,10 @@ components:
           format: date-time
     CommentsResponse:
       type: object
-      required: [items]
+      required: [items, allowComments]
       properties:
+        allowComments:
+          type: boolean
         items:
           type: array
           items:
@@ -1086,11 +1126,13 @@ components:
           maxLength: 1000
     FollowResponse:
       type: object
-      required: [isFollowing, followersCount]
+      required: [isFollowing, followersCount, followingCount]
       properties:
         isFollowing:
           type: boolean
         followersCount:
+          type: integer
+        followingCount:
           type: integer
     SearchResponse:
       type: object
@@ -1118,7 +1160,7 @@ components:
                 type: string
               type:
                 type: string
-                enum: [follow, like, comment]
+                enum: [follow, like, comment, message]
               actor:
                 $ref: "#/components/schemas/ProfileSummary"
               videoId:
@@ -1126,4 +1168,28 @@ components:
               createdAt:
                 type: string
                 format: date-time
+    NotificationSettings:
+      type: object
+      required: [likes, comments, follows, messages]
+      properties:
+        likes:
+          type: boolean
+        comments:
+          type: boolean
+        follows:
+          type: boolean
+        messages:
+          type: boolean
+    NotificationSettingsBody:
+      type: object
+      minProperties: 1
+      properties:
+        likes:
+          type: boolean
+        comments:
+          type: boolean
+        follows:
+          type: boolean
+        messages:
+          type: boolean
 
