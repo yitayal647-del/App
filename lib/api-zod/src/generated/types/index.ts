@@ -44,6 +44,8 @@ export * from './publishVideoBodyVisibility';
 export * from './reportBody';
 export * from './reportBodyReason';
 export * from './reportResponse';
+export * from './requestAvatarUploadBody';
+export * from './requestAvatarUploadBodyContentType';
 export * from './searchParams';
 export * from './searchResponse';
 export * from './sendMessageBody';

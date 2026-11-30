@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
 import { useColors } from "@/hooks/useColors";
 
 type Props = {
@@ -9,12 +10,19 @@ type Props = {
 
 export function Avatar({ name, imageUrl, size = 44 }: Props) {
   const colors = useColors();
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => setImageFailed(false), [imageUrl]);
   const initials = name
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
+  const apiDomain = process.env.EXPO_PUBLIC_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const resolvedImageUrl =
+    imageUrl?.startsWith("/") && apiDomain
+      ? `https://${apiDomain}${imageUrl}`
+      : imageUrl;
 
   return (
     <View
@@ -30,10 +38,11 @@ export function Avatar({ name, imageUrl, size = 44 }: Props) {
         },
       ]}
     >
-      {imageUrl ? (
+      {resolvedImageUrl && !imageFailed ? (
         <Image
-          source={{ uri: imageUrl }}
+          source={{ uri: resolvedImageUrl }}
           resizeMode="cover"
+          onError={() => setImageFailed(true)}
           style={{ width: size, height: size, borderRadius: size / 2 }}
         />
       ) : (

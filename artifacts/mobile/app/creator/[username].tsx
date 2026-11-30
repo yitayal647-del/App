@@ -20,6 +20,7 @@ import { Avatar } from "@/components/Avatar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StateMessage } from "@/components/StateMessage";
 import { VideoPreviewTile } from "@/components/VideoPreviewTile";
+import { patchCachedProfileFields } from "@/lib/profileQueryCache";
 import { useColors } from "@/hooks/useColors";
 
 export default function CreatorScreen() {
@@ -39,14 +40,27 @@ export default function CreatorScreen() {
 
   const toggleFollow = async () => {
     if (!profile.data) return;
+    if (followMutation.isPending) return;
     setActionError("");
+    const previousFollowing = profile.data.isFollowing;
+    patchCachedProfileFields(queryClient, profile.data.id, {
+      isFollowing: !previousFollowing,
+    });
     try {
-      await followMutation.mutateAsync({ profileId: profile.data.id });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey(username) }),
-        queryClient.invalidateQueries({ queryKey: getGetProfileVideosQueryKey(username) }),
-      ]);
+      const result = await followMutation.mutateAsync({ profileId: profile.data.id });
+      patchCachedProfileFields(queryClient, profile.data.id, {
+        isFollowing: result.isFollowing,
+        followersCount: result.followersCount,
+      });
+      if (user?.id) {
+        patchCachedProfileFields(queryClient, user.id, {
+          followingCount: result.followingCount,
+        });
+      }
     } catch (error) {
+      patchCachedProfileFields(queryClient, profile.data.id, {
+        isFollowing: previousFollowing,
+      });
       setActionError(error instanceof Error ? error.message : "Follow could not be updated.");
     }
   };

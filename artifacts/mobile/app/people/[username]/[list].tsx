@@ -28,6 +28,7 @@ import { useUser } from "@clerk/expo";
 import { Avatar } from "@/components/Avatar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StateMessage } from "@/components/StateMessage";
+import { patchCachedProfileFields } from "@/lib/profileQueryCache";
 import { useColors } from "@/hooks/useColors";
 
 export default function PeopleListScreen() {
@@ -121,14 +122,7 @@ export default function PeopleListScreen() {
         <FlatList
           data={profiles}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <PersonRow
-              person={item}
-              onUpdated={() => {
-                void Promise.all([people.refetch(), profile.refetch()]);
-              }}
-            />
-          )}
+          renderItem={({ item }) => <PersonRow person={item} />}
           contentContainerStyle={profiles.length ? styles.list : styles.emptyList}
           refreshControl={
             <RefreshControl
@@ -159,7 +153,7 @@ export default function PeopleListScreen() {
   );
 }
 
-function PersonRow({ person, onUpdated }: { person: ProfileSummary; onUpdated: () => void }) {
+function PersonRow({ person }: { person: ProfileSummary }) {
   const colors = useColors();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -170,11 +164,27 @@ function PersonRow({ person, onUpdated }: { person: ProfileSummary; onUpdated: (
   const ownProfile = user?.id === person.id;
 
   const toggleFollow = async () => {
+    if (follow.isPending) return;
     setError("");
+    const previousFollowing = person.isFollowing;
+    patchCachedProfileFields(queryClient, person.id, {
+      isFollowing: !previousFollowing,
+    });
     try {
-      await follow.mutateAsync({ profileId: person.id });
-      onUpdated();
+      const result = await follow.mutateAsync({ profileId: person.id });
+      patchCachedProfileFields(queryClient, person.id, {
+        isFollowing: result.isFollowing,
+        followersCount: result.followersCount,
+      });
+      if (user?.id) {
+        patchCachedProfileFields(queryClient, user.id, {
+          followingCount: result.followingCount,
+        });
+      }
     } catch (cause) {
+      patchCachedProfileFields(queryClient, person.id, {
+        isFollowing: previousFollowing,
+      });
       setError(cause instanceof Error ? cause.message : "Follow could not be updated.");
     }
   };

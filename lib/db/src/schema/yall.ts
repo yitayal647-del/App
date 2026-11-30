@@ -21,6 +21,7 @@ export const users = pgTable(
     displayName: text("display_name").notNull(),
     bio: text("bio").notNull().default(""),
     avatarUrl: text("avatar_url"),
+    avatarObjectPath: text("avatar_object_path"),
     createdAt: timestampColumn("created_at").notNull().defaultNow(),
     updatedAt: timestampColumn("updated_at").notNull().defaultNow(),
   },

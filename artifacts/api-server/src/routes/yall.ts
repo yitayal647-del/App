@@ -15,6 +15,7 @@ import { getAuth } from "@clerk/express";
 import {
   CreateCommentBody,
   PublishVideoBody,
+  RequestProfileAvatarUploadUrlBody,
   RequestUploadUrlBody,
   UpdateNotificationSettingsBody,
   UpdateMyProfileBody,
@@ -34,6 +35,7 @@ import {
 } from "@workspace/db/schema";
 import { Router, type IRouter, type Request, type RequestHandler, type Response } from "express";
 import { logger } from "../lib/logger";
+import { ObjectPermission } from "../lib/objectAcl";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { safeErrorDetails } from "./routeErrors";
 import {
@@ -50,6 +52,8 @@ const ALLOWED_VIDEO_TYPES = new Set([
   "video/quicktime",
   "video/x-m4v",
 ]);
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 class InvalidCursorError extends Error {}
 class StorageUnavailableError extends Error {}
@@ -60,7 +64,7 @@ function handle(handler: AsyncHandler): RequestHandler {
   return (req, res, next) => {
     void handler(req, res).catch((error: unknown) => {
       if (error instanceof ObjectNotFoundError) {
-        res.status(404).json({ error: "Video file not found." });
+        res.status(404).json({ error: "Media file not found." });
         return;
       }
       if (error instanceof InvalidCursorError) {
@@ -397,6 +401,49 @@ router.get(
   }),
 );
 
+router.post(
+  "/profiles/me/avatar-upload-url",
+  handle(async (req, res) => {
+    const userId = requireUserId(req, res);
+    if (!userId) return;
+    const parsed = RequestProfileAvatarUploadUrlBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Choose a JPEG, PNG, or WebP image under 5 MB." });
+      return;
+    }
+    const contentType = parsed.data.contentType.toLowerCase();
+    if (
+      parsed.data.size > MAX_AVATAR_BYTES ||
+      !ALLOWED_AVATAR_TYPES.has(contentType)
+    ) {
+      res.status(400).json({ error: "Choose a JPEG, PNG, or WebP image under 5 MB." });
+      return;
+    }
+
+    await ensureProfile(userId);
+    try {
+      const uploadURL = await storage.getObjectEntityUploadURL();
+      const objectPath = storage.normalizeObjectEntityPath(uploadURL);
+      await db.insert(uploads).values({
+        id: randomUUID(),
+        userId,
+        objectPath,
+        contentType,
+        sizeBytes: parsed.data.size,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      });
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ uploadURL, objectPath });
+    } catch (error) {
+      logger.error(
+        { storageError: safeErrorDetails(error), stage: "create-avatar-upload-url" },
+        "Profile image storage is unavailable",
+      );
+      res.status(503).json({ error: "Profile image upload is unavailable. Try again shortly." });
+    }
+  }),
+);
+
 router.patch(
   "/profiles/me",
   handle(async (req, res) => {
@@ -415,15 +462,130 @@ router.patch(
       res.status(400).json({ error: "Enter a display name and a valid username." });
       return;
     }
-    await ensureProfile(userId);
+    const currentProfile = await ensureProfile(userId);
+    const updateData: {
+      username?: string;
+      displayName?: string;
+      bio?: string;
+      avatarUrl?: string | null;
+      avatarObjectPath?: string | null;
+      updatedAt: Date;
+    } = { updatedAt: new Date() };
+    if (parsed.data.username !== undefined) {
+      updateData.username = parsed.data.username.trim().replace(/^@/, "").toLowerCase();
+    }
+    if (parsed.data.displayName !== undefined) {
+      updateData.displayName = parsed.data.displayName.trim();
+    }
+    if (parsed.data.bio !== undefined) updateData.bio = parsed.data.bio.trim();
+
+    let uploadedAvatarPath: string | undefined;
+    let avatarUploadId: string | undefined;
+    if (parsed.data.avatarObjectPath !== undefined) {
+      if (parsed.data.avatarObjectPath === null) {
+        updateData.avatarObjectPath = null;
+        updateData.avatarUrl = null;
+      } else {
+        const [upload] = await db
+          .select()
+          .from(uploads)
+          .where(
+            and(
+              eq(uploads.userId, userId),
+              eq(uploads.objectPath, parsed.data.avatarObjectPath),
+              gt(uploads.expiresAt, new Date()),
+            ),
+          )
+          .limit(1);
+        if (
+          !upload ||
+          !ALLOWED_AVATAR_TYPES.has(upload.contentType) ||
+          upload.sizeBytes > MAX_AVATAR_BYTES
+        ) {
+          res.status(400).json({ error: "The profile image upload is invalid or expired." });
+          return;
+        }
+
+        try {
+          const file = await storage.getObjectEntityFile(upload.objectPath);
+          const [metadata] = await file.getMetadata();
+          const storedType = String(metadata.contentType ?? "")
+            .split(";")[0]
+            .trim()
+            .toLowerCase();
+          const storedSize = Number(metadata.size);
+          if (
+            storedType !== upload.contentType ||
+            !Number.isFinite(storedSize) ||
+            storedSize !== upload.sizeBytes ||
+            storedSize > MAX_AVATAR_BYTES
+          ) {
+            res.status(400).json({ error: "The uploaded image did not match the requested file details." });
+            return;
+          }
+          await storage.trySetObjectEntityAclPolicy(upload.objectPath, {
+            owner: userId,
+            visibility: "public",
+          });
+        } catch (error) {
+          logger.error(
+            { storageError: safeErrorDetails(error), stage: "verify-avatar-upload" },
+            "Profile image upload could not be verified",
+          );
+          res.status(400).json({ error: "The profile image could not be verified. Upload it again." });
+          return;
+        }
+        uploadedAvatarPath = upload.objectPath;
+        avatarUploadId = upload.id;
+        updateData.avatarObjectPath = upload.objectPath;
+        updateData.avatarUrl = `/api/profiles/${encodeURIComponent(userId)}/avatar?v=${randomUUID()}`;
+      }
+    }
+
     try {
       const [updated] = await db
         .update(users)
-        .set({ ...parsed.data, updatedAt: new Date() })
+        .set(updateData)
         .where(eq(users.id, userId))
         .returning();
+      if (!updated) {
+        res.status(404).json({ error: "Profile not found." });
+        return;
+      }
+      if (avatarUploadId) {
+        await db.delete(uploads).where(eq(uploads.id, avatarUploadId));
+      }
+      if (
+        currentProfile.avatarObjectPath &&
+        currentProfile.avatarObjectPath !== updated.avatarObjectPath
+      ) {
+        try {
+          await storage.trySetObjectEntityAclPolicy(currentProfile.avatarObjectPath, {
+            owner: userId,
+            visibility: "private",
+          });
+        } catch (error) {
+          logger.warn(
+            { storageError: safeErrorDetails(error), stage: "revoke-old-avatar" },
+            "Previous profile image access could not be restricted",
+          );
+        }
+      }
       res.json(await serializeProfile(updated, userId));
     } catch (error) {
+      if (uploadedAvatarPath) {
+        try {
+          await storage.trySetObjectEntityAclPolicy(uploadedAvatarPath, {
+            owner: userId,
+            visibility: "private",
+          });
+        } catch (aclError) {
+          logger.warn(
+            { storageError: safeErrorDetails(aclError), stage: "revoke-uncommitted-avatar" },
+            "Uncommitted profile image access could not be restricted",
+          );
+        }
+      }
       if (
         typeof error === "object" &&
         error !== null &&
@@ -451,6 +613,60 @@ router.get(
       return;
     }
     res.json(await serializeProfile(profile, signedInUserId(req)));
+  }),
+);
+
+router.get(
+  "/profiles/:profileId/avatar",
+  handle(async (req, res) => {
+    const [profile] = await db
+      .select({ avatarObjectPath: users.avatarObjectPath })
+      .from(users)
+      .where(eq(users.id, pathParam(req, "profileId")))
+      .limit(1);
+    if (!profile?.avatarObjectPath) {
+      res.status(404).end();
+      return;
+    }
+
+    const file = await storage.getObjectEntityFile(profile.avatarObjectPath);
+    const isPublic = await storage.canAccessObjectEntity({
+      objectFile: file,
+      requestedPermission: ObjectPermission.READ,
+    });
+    if (!isPublic) {
+      res.status(404).end();
+      return;
+    }
+    const [metadata] = await file.getMetadata();
+    const contentType = String(metadata.contentType ?? "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    const size = Number(metadata.size);
+    if (
+      !ALLOWED_AVATAR_TYPES.has(contentType) ||
+      !Number.isFinite(size) ||
+      size > MAX_AVATAR_BYTES
+    ) {
+      res.status(404).end();
+      return;
+    }
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Length", String(size));
+    const stream = file.createReadStream();
+    stream.on("error", (error: unknown) => {
+      logger.error(
+        { storageError: safeErrorDetails(error), stage: "read-profile-avatar" },
+        "Profile image could not be served",
+      );
+      if (res.headersSent) res.destroy(error instanceof Error ? error : undefined);
+      else res.status(500).end();
+    });
+    stream.pipe(res);
   }),
 );
 

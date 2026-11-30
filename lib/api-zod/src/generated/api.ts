@@ -24,7 +24,7 @@ export const GetMyProfileResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean()
 }).and(zod.object({
   "bio": zod.string(),
@@ -50,18 +50,19 @@ export const updateMyProfileBodyBioMax = 160;
 
 
 
+
 export const UpdateMyProfileBody = zod.object({
   "username": zod.string().min(updateMyProfileBodyUsernameMin).max(updateMyProfileBodyUsernameMax).regex(updateMyProfileBodyUsernameRegExp).optional(),
   "displayName": zod.string().min(1).max(updateMyProfileBodyDisplayNameMax).optional(),
   "bio": zod.string().max(updateMyProfileBodyBioMax).optional(),
-  "avatarUrl": zod.string().url().nullish()
+  "avatarObjectPath": zod.string().min(1).nullish()
 })
 
 export const UpdateMyProfileResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean()
 }).and(zod.object({
   "bio": zod.string(),
@@ -71,6 +72,45 @@ export const UpdateMyProfileResponse = zod.object({
   "likesReceived": zod.number().int(),
   "isFollowing": zod.boolean()
 }))
+
+
+/**
+ * @summary Request a private upload URL for a profile image
+ */
+export const requestProfileAvatarUploadUrlBodySizeMax = 5242880;
+
+
+
+export const RequestProfileAvatarUploadUrlBody = zod.object({
+  "size": zod.number().int().min(1).max(requestProfileAvatarUploadUrlBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const requestProfileAvatarUploadUrlResponseMetadataNameMax = 255;
+
+
+
+
+
+export const RequestProfileAvatarUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string().min(1).max(requestProfileAvatarUploadUrlResponseMetadataNameMax),
+  "size": zod.number().int().min(1),
+  "contentType": zod.string().min(1)
+}).optional()
+})
+
+
+/**
+ * @summary Serve a public profile image
+ */
+export const GetProfileAvatarParams = zod.object({
+  "profileId": zod.coerce.string()
+})
+
+export const GetProfileAvatarResponse = zod.unknown()
 
 
 /**
@@ -84,7 +124,7 @@ export const GetProfileResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean()
 }).and(zod.object({
   "bio": zod.string(),
@@ -120,7 +160,7 @@ export const GetProfileVideosResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -180,7 +220,7 @@ export const GetFollowersResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 })),
   "nextCursor": zod.string().nullish()
@@ -212,7 +252,7 @@ export const GetFollowingResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 })),
   "nextCursor": zod.string().nullish()
@@ -241,7 +281,7 @@ export const GetFeedResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -295,7 +335,7 @@ export const PublishVideoResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -327,7 +367,7 @@ export const GetVideoResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -379,7 +419,7 @@ export const GetFavoritesResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -465,7 +505,7 @@ export const GetCommentsResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "body": zod.string(),
@@ -496,7 +536,7 @@ export const CreateCommentResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "body": zod.string(),
@@ -520,7 +560,7 @@ export const SearchResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean()
 }).and(zod.object({
   "bio": zod.string(),
@@ -536,7 +576,7 @@ export const SearchResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "caption": zod.string(),
@@ -599,7 +639,7 @@ export const GetNotificationsResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "videoId": zod.string().nullish(),
@@ -667,7 +707,7 @@ export const GetConversationsResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "lastMessage": zod.string().nullable(),
@@ -693,7 +733,7 @@ export const StartConversationResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "lastMessage": zod.string().nullable(),
@@ -726,7 +766,7 @@ export const GetConversationMessagesResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "body": zod.string(),
@@ -758,7 +798,7 @@ export const SendMessageResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 }),
   "body": zod.string(),
@@ -799,7 +839,7 @@ export const GetBlockedUsersResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "avatarUrl": zod.string().url().nullish(),
+  "avatarUrl": zod.string().nullish(),
   "isFollowing": zod.boolean().optional()
 })),
   "nextCursor": zod.string().nullish()

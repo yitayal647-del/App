@@ -75,6 +75,57 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "401":
           description: Sign-in is required.
+  /profiles/me/avatar-upload-url:
+    post:
+      operationId: requestProfileAvatarUploadUrl
+      tags: [Profiles]
+      summary: Request a private upload URL for a profile image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestAvatarUploadBody"
+      responses:
+        "200":
+          description: Short-lived image upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Invalid image details.
+        "401":
+          description: Sign-in is required.
+  /profiles/{profileId}/avatar:
+    get:
+      operationId: getProfileAvatar
+      tags: [Profiles]
+      summary: Serve a public profile image
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Profile image content.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Image not found.
   /profiles/{username}:
     get:
       operationId: getProfile
@@ -800,7 +851,6 @@ components:
           type: string
         avatarUrl:
           type: [string, "null"]
-          format: uri
         isFollowing:
           type: boolean
     UserProfile:
@@ -836,9 +886,9 @@ components:
         bio:
           type: string
           maxLength: 160
-        avatarUrl:
+        avatarObjectPath:
           type: [string, "null"]
-          format: uri
+          minLength: 1
     VideoItem:
       type: object
       required: [id, creator, caption, audioTitle, playbackUrl, durationSec, visibility, allowComments, likesCount, commentsCount, favoritesCount, sharesCount, isLikedByMe, isFavoritedByMe, createdAt]
@@ -900,6 +950,17 @@ components:
         contentType:
           type: string
           minLength: 1
+    RequestAvatarUploadBody:
+      type: object
+      required: [size, contentType]
+      properties:
+        size:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
     UploadUrlResponse:
       type: object
       required: [uploadURL, objectPath]

@@ -20,6 +20,9 @@ export interface UpdateProfileBody {
   displayName?: string;
   /** @maxLength 160 */
   bio?: string;
-  /** @nullable */
-  avatarUrl?: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  avatarObjectPath?: string | null;
 }

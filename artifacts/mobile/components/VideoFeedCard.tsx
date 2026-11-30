@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { memo, useEffect, useRef, useState } from "react";
 import {
@@ -17,8 +18,6 @@ import { useUser } from "@clerk/expo";
 import {
   getGetFeedQueryKey,
   getGetFavoritesQueryKey,
-  getGetProfileQueryKey,
-  getGetMyProfileQueryKey,
   useFavoriteVideo,
   useFollowProfile,
   useLikeVideo,
@@ -28,6 +27,7 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { useMediaPreferences } from "@/contexts/MediaPreferencesContext";
 import { Avatar } from "./Avatar";
+import { patchCachedProfileFields } from "@/lib/profileQueryCache";
 import { patchCachedVideos } from "@/lib/videoQueryCache";
 
 type Props = { video: VideoItem; height: number; isActive: boolean };
@@ -144,39 +144,24 @@ export const VideoFeedCard = memo(function VideoFeedCard({ video, height, isActi
     setActionError("");
     const previousFollowing = video.creator.isFollowing;
     const optimisticFollowing = !previousFollowing;
-    patchCachedVideos(queryClient, video.id, (item) => ({
-      ...item,
-      creator: { ...item.creator, isFollowing: optimisticFollowing },
-    }));
+    patchCachedProfileFields(queryClient, video.creator.id, {
+      isFollowing: optimisticFollowing,
+    });
     try {
       const result = await follow.mutateAsync({ profileId: video.creator.id });
-      patchCachedVideos(queryClient, video.id, (item) => ({
-        ...item,
-        creator: { ...item.creator, isFollowing: result.isFollowing },
-      }));
-      queryClient.setQueryData(
-        getGetProfileQueryKey(video.creator.username),
-        (previous: unknown) => {
-          if (!previous || typeof previous !== "object") return previous;
-          return {
-            ...(previous as Record<string, unknown>),
-            isFollowing: result.isFollowing,
-            followersCount: result.followersCount,
-          };
-        },
-      );
-      queryClient.setQueryData(getGetMyProfileQueryKey(), (previous: unknown) => {
-        if (!previous || typeof previous !== "object") return previous;
-        return {
-          ...(previous as Record<string, unknown>),
-          followingCount: result.followingCount,
-        };
+      patchCachedProfileFields(queryClient, video.creator.id, {
+        isFollowing: result.isFollowing,
+        followersCount: result.followersCount,
       });
+      if (user?.id) {
+        patchCachedProfileFields(queryClient, user.id, {
+          followingCount: result.followingCount,
+        });
+      }
     } catch (error) {
-      patchCachedVideos(queryClient, video.id, (item) => ({
-        ...item,
-        creator: { ...item.creator, isFollowing: previousFollowing },
-      }));
+      patchCachedProfileFields(queryClient, video.creator.id, {
+        isFollowing: previousFollowing,
+      });
       setActionError(error instanceof Error ? error.message : "Follow could not be updated.");
     } finally {
       actionLocks.current.delete("follow");
@@ -262,7 +247,13 @@ export const VideoFeedCard = memo(function VideoFeedCard({ video, height, isActi
         onPress={togglePlayback}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.bottomGradient}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={["transparent", "rgba(0,0,0,0.16)", "rgba(0,0,0,0.66)"]}
+        locations={[0, 0.48, 1]}
+        style={styles.bottomFade}
+      />
+      <View style={styles.bottomContent}>
         <View style={styles.captionColumn}>
           <Pressable
             accessibilityRole="link"
@@ -301,15 +292,19 @@ export const VideoFeedCard = memo(function VideoFeedCard({ video, height, isActi
             >
               <Avatar name={video.creator.displayName} imageUrl={video.creator.avatarUrl} size={43} />
             </Pressable>
-            {!ownVideo && !video.creator.isFollowing ? (
+            {!ownVideo ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Follow @${video.creator.username}`}
+                accessibilityLabel={`${video.creator.isFollowing ? "Unfollow" : "Follow"} @${video.creator.username}`}
                 disabled={follow.isPending}
                 onPress={() => void handleFollow()}
                 style={[styles.followBadge, { backgroundColor: colors.primary }]}
               >
-                <Feather name="plus" size={12} color={colors.primaryForeground} />
+                <Feather
+                  name={video.creator.isFollowing ? "check" : "plus"}
+                  size={12}
+                  color={colors.primaryForeground}
+                />
               </Pressable>
             ) : null}
           </View>
@@ -345,11 +340,16 @@ export const VideoFeedCard = memo(function VideoFeedCard({ video, height, isActi
             accessibilityLabel={isMuted ? "Unmute video" : "Mute video"}
             accessibilityState={{ disabled: !preferencesReady }}
             disabled={!preferencesReady}
-            onPress={() =>
-              void updatePreferences({ soundEnabled: !preferences.soundEnabled }).catch((error: unknown) =>
-                setActionError(error instanceof Error ? error.message : "Audio preference could not be saved."),
-              )
-            }
+            onPress={() => {
+              void updatePreferences({ soundEnabled: !preferences.soundEnabled }).catch(
+                (error: unknown) =>
+                  setActionError(
+                    error instanceof Error
+                      ? error.message
+                      : "Audio preference could not be saved.",
+                  ),
+              );
+            }}
             style={styles.actionButton}
           >
             <Feather
@@ -443,7 +443,14 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     justifyContent: "flex-end",
   },
-  bottomGradient: {
+  bottomFade: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 270,
+  },
+  bottomContent: {
     minHeight: 200,
     flexDirection: "row",
     alignItems: "flex-end",
@@ -451,7 +458,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 17,
     paddingTop: 80,
     paddingBottom: 88,
-    backgroundColor: "rgba(0,0,0,0.62)",
   },
   captionColumn: { flex: 1, paddingRight: 12, gap: 7 },
   username: {

@@ -45,8 +45,11 @@ export interface UpdateProfileBody {
   displayName?: string;
   /** @maxLength 160 */
   bio?: string;
-  /** @nullable */
-  avatarUrl?: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  avatarObjectPath?: string | null;
 }
 
 export type VideoItemVisibility = typeof VideoItemVisibility[keyof typeof VideoItemVisibility];
@@ -92,6 +95,24 @@ export interface UploadUrlRequest {
   size: number;
   /** @minLength 1 */
   contentType: string;
+}
+
+export type RequestAvatarUploadBodyContentType = typeof RequestAvatarUploadBodyContentType[keyof typeof RequestAvatarUploadBodyContentType];
+
+
+export const RequestAvatarUploadBodyContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface RequestAvatarUploadBody {
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: RequestAvatarUploadBodyContentType;
 }
 
 export interface UploadUrlResponse {

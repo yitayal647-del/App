@@ -55,6 +55,7 @@ import type {
   PublishVideoBody,
   ReportBody,
   ReportResponse,
+  RequestAvatarUploadBody,
   SearchParams,
   SearchResponse,
   SendMessageBody,
@@ -385,6 +386,195 @@ export const useUpdateMyProfile = <TError = ErrorType<ErrorEnvelope | void>,
       > => {
       return useMutation(getUpdateMyProfileMutationOptions(options), queryClient);
     }
+
+export const getRequestProfileAvatarUploadUrlUrl = () => {
+
+
+
+
+  return `/api/profiles/me/avatar-upload-url`
+}
+
+/**
+ * @summary Request a private upload URL for a profile image
+ */
+export const requestProfileAvatarUploadUrl = async (requestAvatarUploadBody: RequestAvatarUploadBody, options?: Parameters<typeof customFetch>[1]): Promise<UploadUrlResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<UploadUrlResponse>(getRequestProfileAvatarUploadUrlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestAvatarUploadBody)
+  }
+);}
+
+
+
+
+
+export const getRequestProfileAvatarUploadUrlMutationKey = () => ['requestProfileAvatarUploadUrl'] as const;
+
+export const getRequestProfileAvatarUploadUrlMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>, TError,RequestProfileAvatarUploadUrlMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>, TError,RequestProfileAvatarUploadUrlMutationVariables, TContext> => {
+
+const mutationKey = getRequestProfileAvatarUploadUrlMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>, RequestProfileAvatarUploadUrlMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestProfileAvatarUploadUrl(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestProfileAvatarUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>>
+    export type RequestProfileAvatarUploadUrlMutationBody = BodyType<RequestAvatarUploadBody>
+    export type RequestProfileAvatarUploadUrlMutationError = ErrorType<void>
+    export type RequestProfileAvatarUploadUrlMutationVariables = {data: BodyType<RequestAvatarUploadBody>}
+
+    /**
+ * @summary Request a private upload URL for a profile image
+ */
+export const useRequestProfileAvatarUploadUrl = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>, TError,RequestProfileAvatarUploadUrlMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestProfileAvatarUploadUrl>>,
+        TError,
+        RequestProfileAvatarUploadUrlMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestProfileAvatarUploadUrlMutationOptions(options), queryClient);
+    }
+
+export const getGetProfileAvatarUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/profiles/${profileId}/avatar`
+}
+
+/**
+ * @summary Serve a public profile image
+ */
+export const getProfileAvatar = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetProfileAvatarUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfileAvatarQueryKey = (profileId: string,) => {
+    return [
+    `/api/profiles/${profileId}/avatar`
+    ] as const;
+    }
+
+
+export const getGetProfileAvatarQueryOptions = <TData = Awaited<ReturnType<typeof getProfileAvatar>>, TError = ErrorType<void>>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfileAvatarQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfileAvatar>>> = ({ signal }) => getProfileAvatar(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProfileAvatarQueryResult = NonNullable<Awaited<ReturnType<typeof getProfileAvatar>>>
+export type GetProfileAvatarQueryError = ErrorType<void>
+
+
+export function useGetProfileAvatar<TData = Awaited<ReturnType<typeof getProfileAvatar>>, TError = ErrorType<void>>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfileAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof getProfileAvatar>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProfileAvatar<TData = Awaited<ReturnType<typeof getProfileAvatar>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfileAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof getProfileAvatar>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProfileAvatar<TData = Awaited<ReturnType<typeof getProfileAvatar>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Serve a public profile image
+ */
+
+export function useGetProfileAvatar<TData = Awaited<ReturnType<typeof getProfileAvatar>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileAvatar>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProfileAvatarQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetProfileUrl = (username: string,) => {
 

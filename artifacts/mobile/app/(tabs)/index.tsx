@@ -1,9 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import { getFeed, getGetFeedQueryKey, type VideoItem } from "@workspace/api-client-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useIsFocused, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { AppState, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StateMessage } from "@/components/StateMessage";
 import { VideoFeedCard } from "@/components/VideoFeedCard";
@@ -12,6 +12,8 @@ import { useColors } from "@/hooks/useColors";
 export default function HomeScreen() {
   const colors = useColors();
   const router = useRouter();
+  const isFocused = useIsFocused();
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === "active");
   const [mode, setMode] = useState<"for-you" | "following">("for-you");
   const feed = useInfiniteQuery({
     queryKey: getGetFeedQueryKey({ mode, limit: 20 }),
@@ -23,6 +25,12 @@ export default function HomeScreen() {
   });
   const [feedHeight, setFeedHeight] = useState(0);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      setIsAppActive(state === "active");
+    });
+    return () => subscription.remove();
+  }, []);
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 80 }).current;
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: Array<{ item: VideoItem }> }) => {
@@ -58,7 +66,7 @@ export default function HomeScreen() {
               <VideoFeedCard
                 video={item}
                 height={feedHeight}
-                isActive={item.id === activeVideoId}
+                isActive={isFocused && isAppActive && item.id === activeVideoId}
               />
             )}
             pagingEnabled
