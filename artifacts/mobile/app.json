@@ -58,27 +58,20 @@
       ],
       [
         "expo-splash-screen",
-      "image": "./assets/images/icon.png",
-      "imageWidth": 180,
-      "resizeMode": "contain",
-      "backgroundColor": "#090909"
-    
-  ],
-  [
-    "react-native-google-mobile-ads",
-    {
-      "androidAppId": "ca-app-pub-2281640571588299~2809014515",
-      "iosAppId": "ca-app-pub-2281640571588299~2809014515"
-    }
-  ]
-]
-       {
+        {
           "image": "./assets/images/icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
           "backgroundColor": "#090909"
         }
-
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-2281640571588299~2809014515"
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
