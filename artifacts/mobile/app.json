@@ -62,7 +62,7 @@
       "imageWidth": 180,
       "resizeMode": "contain",
       "backgroundColor": "#090909"
-    }
+    
   ],
   [
     "react-native-google-mobile-ads",
