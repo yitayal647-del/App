@@ -78,8 +78,6 @@
           "resizeMode": "contain",
           "backgroundColor": "#090909"
         }
-      ]
-    ],
 
     "experiments": {
       "typedRoutes": true,
