@@ -1,61 +1,123 @@
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YOU ALL App - Short Videos & Creator Community</title>
-    <meta name="description" content="Join YOU ALL to discover, create, and share short videos with a vibrant global creator community. Download the app now.">
-    <meta property="og:title" content="YOU ALL App">
-    <meta property="og:description" content="Discover and share short videos on YOU ALL.">
-    <meta property="og:image" content="https://via.placeholder.com/150">
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #000e1a;
-            color: #fff;
-            text-align: center;
-        }
-        .hero {
-            padding: 50px 20px;
-        }
-        .logo {
-            width: 150px;
-            height: 150px;
-            object-fit: cover;
-            border-radius: 30px;
-            margin-bottom: 20px;
-        }
-        h1 {
-            font-size: 3rem;
-            margin-bottom: 10px;
-        }
-        p {
-            font-size: 1.2rem;
-            max-width: 600px;
-            margin: 0 auto 30px;
-            color: #aaa;
-        }
-        .btn {
-            display: inline-block;
-            background-color: #ff0055;
-            color: #fff;
-            padding: 15px 30px;
-            text-decoration: none;
-            font-weight: bold;
-            border-radius: 5px;
-            font-size: 1.1rem;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YOU ALL – Short videos, creators and community</title>
+<meta name="description" content="YOU ALL is a short-video social app. Watch and share videos, follow creators, comment and send private messages. Early access for Android.">
+<meta name="keywords" content="YOU ALL, short video app, Ethiopian creators, video sharing, social app, Amharic videos">
+<link rel="canonical" href="https://yitayal647-del.github.io/App/">
+<meta property="og:title" content="YOU ALL – Short videos, creators and community">
+<meta property="og:description" content="Watch and share short videos, follow creators and chat privately. Early access for Android.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yitayal647-del.github.io/App/">
+<meta name="theme-color" content="#090909">
+<style>
+  :root {
+    --bg: #090909;
+    --card: #151310;
+    --border: #2a261f;
+    --text: #f6f1e7;
+    --muted: #a39b8b;
+    --gold: #d9b56c;
+    --gold-dark: #1a1405;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Ethiopic", sans-serif;
+    line-height: 1.6;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 22px; }
+  header { padding: 28px 0 8px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-weight: 800; letter-spacing: 0.22em; font-size: 15px; color: var(--gold); }
+  .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; }
+  .hero { padding: 56px 0 40px; }
+  h1 { font-size: clamp(34px, 9vw, 56px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h1 span { color: var(--gold); }
+  .lead { color: var(--muted); font-size: 18px; max-width: 34em; margin: 0 0 28px; }
+  .btn {
+    display: inline-block; background: var(--gold); color: var(--gold-dark);
+    font-weight: 700; padding: 14px 26px; border-radius: 14px; text-decoration: none;
+  }
+  .btn-ghost { display: inline-block; margin-left: 10px; color: var(--text); border: 1px solid var(--border); font-weight: 600; padding: 13px 22px; border-radius: 14px; text-decoration: none; }
+  @media (max-width: 420px) { .btn-ghost { margin: 12px 0 0; } }
+  .steps { margin: 0 0 48px; padding-left: 20px; color: var(--muted); }
+  .steps li { margin-bottom: 8px; }
+  .steps strong { color: var(--text); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  h2 { font-size: 22px; margin: 0 0 18px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: 1fr; margin-bottom: 48px; }
+  @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; color: var(--gold); }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .about { margin-bottom: 48px; }
+  .about p { color: var(--muted); margin: 0 0 12px; }
+  footer { border-top: 1px solid var(--border); padding: 24px 0 40px; color: var(--muted); font-size: 13px; }
+</style>
 </head>
 <body>
-    <div class="hero">
-        <img src="https://via.placeholder.com/150" alt="YOU ALL Logo" class="logo">
-        <h1>YOU ALL</h1>
-        <p>The ultimate short video platform to create, follow creators, and explore trending content.</p>
-        <a href="https://expo.dev/accounts/fvhfdcbxscvg/projects/you-all/builds/bc1b2b4f-1954-4f90-b8fa-dcfd40d592a4" class="btn">Download App</a>
-    </div>
+<div class="wrap">
+  <header>
+    <div class="brand">YOU ALL</div>
+    <div class="tag">Early access</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Short videos for <span>everyone</span>.</h1>
+      <p class="lead">YOU ALL is a short-video social app where you can watch, create and share moments, follow your favourite creators and talk with friends.</p>
+      <a id="download" class="btn" href="https://expo.dev/accounts/fvhfdcbxscvg/projects/you-all/builds/bc1b2b4f-1954-4f90-b8fa-dcfd40d592a4" rel="noopener">Download for Android</a>
+      <a class="btn-ghost" href="#features">See what’s inside</a>
+      <p class="note" id="download-note">Free early-access build for Android. Google Play release coming soon.</p>
+    </section>
+
+    <section id="features">
+      <h2>What you can do</h2>
+      <div class="grid">
+        <div class="card"><h3>Watch</h3><p>Scroll a For You feed or follow creators to see their latest videos first.</p></div>
+        <div class="card"><h3>Create</h3><p>Upload your own videos, add a caption and choose who can watch: everyone, followers or only you.</p></div>
+        <div class="card"><h3>Connect</h3><p>Like, comment, save and share videos, and follow the creators you enjoy.</p></div>
+        <div class="card"><h3>Message</h3><p>Chat privately, with controls for who can start a conversation with you.</p></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>How to install (Android)</h2>
+      <ol class="steps">
+        <li><strong>Tap “Download for Android”</strong> and open the page that appears.</li>
+        <li><strong>Tap Install / Download</strong> to get the .apk file.</li>
+        <li><strong>Open the file.</strong> If your phone asks, allow installing apps from this browser (Settings → Install unknown apps).</li>
+        <li><strong>Open YOU ALL</strong> and create your account.</li>
+      </ol>
+    </section>
+
+    <section class="about">
+      <h2>About YOU ALL</h2>
+      <p>YOU ALL is built to give every creator a place to share their story. Your account, privacy and messaging settings are in your hands, and you can block accounts at any time.</p>
+      <p>The app is in early access, so we are improving it every week. Thank you for being part of it.</p>
+    </section>
+  </main>
+
+  <footer>© 2026 YOU ALL. All rights reserved.</footer>
+</div>
+<script>
+  (function () {
+    var a = document.getElementById("download");
+    var n = document.getElementById("download-note");
+    if (a && a.getAttribute("href").indexOf("PASTE_") === 0) {
+      a.style.display = "none";
+      if (n) n.textContent = "Early access for Android is coming soon.";
+    }
+  })();
+</script>
 </body>
 </html>
-
