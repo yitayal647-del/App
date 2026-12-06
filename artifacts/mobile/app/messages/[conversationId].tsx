@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -123,14 +124,16 @@ export default function ConversationScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: colors.background }]}>
+    // "bottom" keeps the message box above the phone's navigation buttons.
+    <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title={conversation?.otherUser.displayName ?? "Conversation"}
         subtitle={conversation ? `@${conversation.otherUser.username}` : "Private messages"}
         back
         action={conversation ? { label: "Open creator profile", icon: "user", onPress: openProfile } : undefined}
       />
-      <View style={styles.thread}>
+      {/* KeyboardAvoidingView lifts the message box when the keyboard opens. */}
+      <KeyboardAvoidingView style={styles.thread} behavior="padding">
         {messages.hasNextPage ? (
           <Pressable
             accessibilityRole="button"
@@ -207,7 +210,7 @@ export default function ConversationScreen() {
         {sendError ? (
           <Text style={[styles.sendError, { color: colors.destructive }]}>{sendError}</Text>
         ) : null}
-      </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
