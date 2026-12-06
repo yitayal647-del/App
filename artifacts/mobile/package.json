@@ -56,6 +56,7 @@
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {
+    "react-native-google-mobile-ads": "^16.3.3",
     "@clerk/expo": "4.17.0",
     "expo-auth-session": "~58.0.19",
     "expo-clipboard": "~58.0.4",
