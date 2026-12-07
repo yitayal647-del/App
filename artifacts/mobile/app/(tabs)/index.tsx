@@ -9,6 +9,7 @@ import { StateMessage } from "@/components/StateMessage";
 import { VideoFeedCard } from "@/components/VideoFeedCard";
 import { useColors } from "@/hooks/useColors";
 
+import { countVideoView, startInterstitialAds } from "@/hooks/useInterstitialAd";
 export default function HomeScreen() {
   const colors = useColors();
   const router = useRouter();
@@ -31,10 +32,19 @@ export default function HomeScreen() {
     });
     return () => subscription.remove();
   }, []);
+  useEffect(() => {
+    void startInterstitialAds();
+  }, []);
+  const lastCountedId = useRef<string | null>(null);
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 80 }).current;
-  const onViewableItemsChanged = useRef(
+   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: Array<{ item: VideoItem }> }) => {
-      setActiveVideoId(viewableItems[0]?.item.id ?? null);
+      const id = viewableItems[0]?.item.id ?? null;
+      setActiveVideoId(id);
+      if (id && id !== lastCountedId.current) {
+        lastCountedId.current = id;
+        countVideoView();
+      }
     },
   ).current;
   const videos = feed.data?.pages.flatMap((page) => page.items) ?? [];
