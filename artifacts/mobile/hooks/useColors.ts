@@ -1,6 +1,9 @@
- if (Platform.OS !== "android") return;
-  viewCount += 1;
-  if (viewCount % VIDEOS_BETWEEN_ADS !== 0) return;
-  if (!ad || !loaded) return;
-  if (Date.now() - lastShownAt < MIN_SECONDS_BETWEEN_ADS * 1000) return;
-  lastSho
+
+import { useColorScheme } from "react-native";
+import colors from "@/constants/colors";
+
+export function useColors() {
+  const scheme = useColorScheme();
+  const palette = scheme === "dark" ? colors.dark : colors.light;
+  return { ...palette, radius: colors.radius };
+}
