@@ -62,8 +62,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK
         working-directory: artifacts/mobile/android
@@ -83,14 +83,20 @@ jobs:
             if [ "$install_status" -eq 0 ]; then
               adb shell monkey -p com.youall.social 1
               launch_status=$?
-              sleep 20
+              sleep 30
             else
               launch_status=$install_status
             fi
             adb logcat -d -v threadtime > /tmp/android-launch-logcat.txt
             echo "----- Android logcat (errors and startup context) -----"
             grep -E -C 4 "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|Google Mobile Ads|Ads" /tmp/android-launch-logcat.txt | tail -n 300
-            if [ "$launch_status" -ne 0 ] || ! adb shell pidof com.youall.social >/dev/null; then
-              echo "The application did not remain running after launch."
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|ResumedActivity" || true
+            adb shell uiautomator dump /sdcard/window.xml >/dev/null
+            if [ "$launch_status" -ne 0 ] ||
+              ! adb shell pidof com.youall.social >/dev/null ||
+              ! adb shell dumpsys activity activities | grep -qE "mResumedActivity.*com.youall.social|ResumedActivity:.*com.youall.social" ||
+              ! adb shell cat /sdcard/window.xml | grep -q "YOU ALL" ||
+              grep -q "FATAL EXCEPTION" /tmp/android-launch-logcat.txt; then
+              echo "The application did not reach and remain on the first screen."
               exit 1
             fi
