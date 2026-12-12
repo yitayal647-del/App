@@ -1,0 +1,96 @@
+name: Android AdMob smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Android project
+        working-directory: artifacts/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Print and verify AdMob manifest entry
+        working-directory: artifacts/mobile
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          print(manifest.read_text())
+          root = ET.parse(manifest).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          expected = "ca-app-pub-2281640571588299~2809014515"
+          metadata = root.findall("./application/meta-data")
+          entry = next(
+              (item for item in metadata
+               if item.get(android + "name") == "com.google.android.gms.ads.APPLICATION_ID"),
+              None,
+          )
+          if entry is None or entry.get(android + "value") != expected:
+              print("Expected AdMob APPLICATION_ID metadata was not generated.", file=sys.stderr)
+              raise SystemExit(1)
+          print(f"Verified AdMob APPLICATION_ID: {expected}")
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        working-directory: artifacts/mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Launch APK and capture logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set +e
+            adb logcat -c
+            adb install artifacts/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            install_status=$?
+            if [ "$install_status" -eq 0 ]; then
+              adb shell monkey -p com.youall.social 1
+              launch_status=$?
+              sleep 20
+            else
+              launch_status=$install_status
+            fi
+            adb logcat -d -v threadtime > /tmp/android-launch-logcat.txt
+            echo "----- Android logcat (errors and startup context) -----"
+            grep -E -C 4 "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|Google Mobile Ads|Ads" /tmp/android-launch-logcat.txt | tail -n 300
+            if [ "$launch_status" -ne 0 ] || ! adb shell pidof com.youall.social >/dev/null; then
+              echo "The application did not remain running after launch."
+              exit 1
+            fi
