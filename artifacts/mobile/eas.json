@@ -1,25 +1,47 @@
 {
-  "cli": { "version": ">= 13.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 13.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
       "developmentClient": true,
       "distribution": "internal",
-      "android": { "image": "latest" }
+      "android": {
+        "image": "latest"
+      },
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "ultimate-master-build--yitayal647.replit.app"
+      }
     },
     "preview": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
       "distribution": "internal",
-      "android": { "buildType": "apk", "image": "latest" }
+      "android": {
+        "buildType": "apk",
+        "image": "latest"
+      },
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "ultimate-master-build--yitayal647.replit.app"
+      }
     },
     "production": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle", "image": "latest" }
+      "android": {
+        "buildType": "app-bundle",
+        "image": "latest"
+      },
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "ultimate-master-build--yitayal647.replit.app"
+      }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }
