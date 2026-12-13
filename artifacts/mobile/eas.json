@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "version": ">= 13.0.0",
@@ -7,6 +8,7 @@
     "development": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
+      "installArgs": ["--no-frozen-lockfile"],
       "developmentClient": true,
       "distribution": "internal",
       "android": {
@@ -19,6 +21,7 @@
     "preview": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
+      "installArgs": ["--no-frozen-lockfile"],
       "distribution": "internal",
       "android": {
         "buildType": "apk",
@@ -31,6 +34,7 @@
     "production": {
       "node": "22.13.0",
       "pnpm": "10.26.1",
+      "installArgs": ["--no-frozen-lockfile"],
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle",
