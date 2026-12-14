@@ -26,34 +26,51 @@ void SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
 const apiDomain = process.env.EXPO_PUBLIC_DOMAIN;
 if (apiDomain) setBaseUrl(`https://${apiDomain}`);
+const AUTH_CONFIG_TIMEOUT_MS = 5000;
 
 type ClerkConfig = { publishableKey: string; proxyUrl?: string };
 
 async function loadClerkConfig(): Promise<ClerkConfig> {
   const explicitKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
+  const fallbackKey = explicitKey.startsWith("pk_") ? explicitKey : undefined;
   const explicitProxy = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
   if (!apiDomain) {
-    if (!explicitKey) throw new Error("The app has no API domain or Clerk key configured.");
-    return { publishableKey: explicitKey, proxyUrl: explicitProxy };
+    if (!fallbackKey) throw new Error("The app has no API domain or Clerk key configured.");
+    return { publishableKey: fallbackKey, proxyUrl: explicitProxy };
   }
 
   const host = apiDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-  const response = await fetch(`https://${host}/api/auth/config`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) throw new Error("The API could not provide its Clerk configuration.");
-  const config = (await response.json()) as { publishableKey?: unknown };
-  if (
-    typeof config.publishableKey !== "string" ||
-    !config.publishableKey.startsWith("pk_")
-  ) {
-    throw new Error("The API returned an invalid Clerk configuration.");
-  }
-
   const proxyUrl =
     explicitProxy ??
     (host.endsWith(".replit.app") ? `https://${host}/api/__clerk` : undefined);
-  return { publishableKey: config.publishableKey, proxyUrl };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), AUTH_CONFIG_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`https://${host}/api/auth/config`, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error("The API could not provide its Clerk configuration.");
+    }
+
+    const config = (await response.json()) as { publishableKey?: unknown };
+    if (
+      typeof config.publishableKey !== "string" ||
+      !config.publishableKey.startsWith("pk_")
+    ) {
+      throw new Error("The API returned an invalid Clerk configuration.");
+    }
+
+    return { publishableKey: config.publishableKey, proxyUrl };
+  } catch (error) {
+    if (!fallbackKey) throw error;
+    console.warn("Using the configured Clerk key fallback.", error);
+    return { publishableKey: fallbackKey, proxyUrl };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function RootLayoutNav() {
